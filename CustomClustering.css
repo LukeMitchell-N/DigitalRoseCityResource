@@ -20,6 +20,14 @@
         color: white;
     }
 
+.custom-cluster {
+    background: none;
+}
+    .custom-cluster span {
+        position: absolute;
+        top: 0;
+    }
+
 
 /* IE 6-8 fallback colors */
 .leaflet-oldie .marker-cluster {

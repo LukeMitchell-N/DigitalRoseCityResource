@@ -18,6 +18,7 @@ async function createMap() {
     L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_2jrm_1_0d44df88927d5e30fd03a99b', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
         maxZoom: 19,
+        minZoom: 8
     }).addTo(map);                                                  // Load tile layer
     focusOnCoords(45.5215, -122.6682, 12);                          // Position map over Portland
     addOrgsToMap();                                                 // Load org info and add points on map
@@ -192,6 +193,17 @@ function markerClick(e) {
     loadSidebarOrgDetail(e.target.Organization);
     focusOnCoords(e.target.Organization["Lat"], e.target.Organization["Lng"]);              // to do - add short wait so that coords center after sidebar done expanding
 }
+
+allMarkers.on('clusterclick', e => {
+    const clusterCenter = e.layer.getLatLng();
+    focusOnCoords(clusterCenter.lat, clusterCenter.lng);
+});
+
+searchMarkers.on('clusterclick', e => {
+    const clusterCenter = e.layer.getLatLng();
+    focusOnCoords(clusterCenter.lat, clusterCenter.lng);
+});
+
 function locateUser() {
     function onLocationFound(e) {
         if (userLocationMarker) {
@@ -240,8 +252,6 @@ function focusOnCoords(lat, lng, zoom = null) {
     if (!zoom) {
         zoom = map.getZoom();
     }
-
-    
 
     let bounds = L.latLngBounds([lat, lng], [lat, lng])
     map = map.fitBounds(bounds, {                                // fitBounds rather than setView to allow for variable sidebar width
@@ -381,7 +391,7 @@ function loadSidebarOrgDetail(org) {
     document.getElementById("organization-address").innerHTML = org["Address"]
     document.getElementById("organization-section").innerHTML = org["Section"]
     document.getElementById("organization-description").innerHTML = org["Description & Hours"]
-    document.getElementById("organization-phone").innerHTML = org["Phone Number"]
+    document.getElementById("organization-phone").innerHTML = org["Coords"]
 
     operateSidebar(true);
 }
@@ -540,6 +550,9 @@ function mobileSetBottomState(setFull, prevHeight = null) {
 
 
 // ###################################################  Build the page  #####################################################
+document.addEventListener('keydown', function (e) {
+    console.log(map.getZoom());
+});
 
 // Call the function to fetch and display data
 document.addEventListener('DOMContentLoaded', function (event) {
@@ -551,4 +564,6 @@ document.addEventListener('DOMContentLoaded', function (event) {
         addMapButtons();
     })
 });
+
+
 

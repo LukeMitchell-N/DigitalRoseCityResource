@@ -1,46 +1,70 @@
-
 export let allMarkers = L.markerClusterGroup({
-    maxClusterRadius: determineCurrentMaxClusterRadius,
+    maxClusterRadius: dynamicClusterRadius,
     showCoverageOnHover: false,
     iconCreateFunction: createCustomCluster,
     //spiderfyOnMaxZoom: true,
     //spiderfyOnEveryZoom: true,
 });
+
 export let searchMarkers = L.markerClusterGroup({
-    maxClusterRadius: determineCurrentMaxClusterRadius,
+    maxClusterRadius: dynamicClusterRadius,
     showCoverageOnHover: false,
     iconCreateFunction: createCustomCluster,
     //spiderfyOnMaxZoom: true,
     //spiderfyOnEveryZoom: true,
 });
+
 var zoomSwitchPointMarker = 15;
+var zoomStartDynamic = 9;
+var largestRadius = 200;
+var smallestRadius = 10;
 var smallestPointSize = 30;
-function determineCurrentMaxClusterRadius(zoom) {
-    if (zoom >= zoomSwitchPointMarker) {
-        return 10;
-    }
-    else {
-        return 150;
-    }
+function dynamicClusterRadius(zoom) {
+
+    // Gradually decrease radius for clustering as zoom increases.
+    var radius = (largestRadius - smallestRadius) - (largestRadius * (zoom - zoomStartDynamic) / (zoomSwitchPointMarker - zoomStartDynamic)) + smallestRadius;
+    if (radius < smallestRadius) { radius = smallestRadius; }
+    if (radius > largestRadius) { radius = largestRadius; } 
+
+    //console.log(zoom);
+    //console.log("Radius = ", radius);
+
+    return radius;
 }
 
 //Custom version of default iconCreateFunction
-export function createCustomCluster(cluster) {                        
-    var childCount = cluster.getChildCount();
+export function createCustomCluster(cluster) {   
+    let childCount = cluster.getChildCount();
 
-    // Customized - Marker appearance changes whether or not map is at high zoom settings
-    var pointMarker = false;// (map.getZoom() >= zoomSwitchPointMarker)
-      
+    // Check if a marker cluster contains multiple entries at one coordinate point
+    var oneLocation = checkIfClusterIsOneLocation(cluster);
 
-    /*
-    if (childCount < 8) {
-        c += 'small';
-    } else if (childCount < 30) {
-        c += 'medium';
-    } else {
-        c += 'large';
+    var markerCluster;
+    if (oneLocation == true) {
+        let multiIcon = './icons/marker.svg'
+        markerCluster = new L.DivIcon({
+            html: '<div><img src = "' + multiIcon + '" style="width: ' + smallestPointSize + 'px; height: ' + smallestPointSize + 'px;"><span>' + childCount + ' <span aria-label="markers"></span>',
+            className: 'leaflet-marker-icon custom-cluster marker-cluster leaflet-zoom-animated leaflet-interactive',
+            iconSize: smallestPointSize
+        });
     }
-    */
+    else {
+        let ptSize = childCount > 0 ? getMaxDistanceToCenter(cluster, smallestPointSize, true) * 2 : smallestPointSize;
+        markerCluster = new L.DivIcon({
+            html: '<div><span>' + childCount + ' <span aria-label="markers"></span>' + '</span></div>',
+            className: 'marker-cluster',
+            iconSize: new L.Point(ptSize, ptSize)
+        });
+    }
+
+    return markerCluster;
+}
+
+function getMaxDistanceToCenter(cluster, smallestPtSize, screenMeasurements) {
+
+    // Get center point of cluster 
+    let clusterMapCenter = cluster.getBounds().getCenter()
+    let clusterScreenCenter = map.latLngToContainerPoint(clusterMapCenter);
 
     // Get latitude longitude of all points making up the bounding polygon of the points in this cluster
     var latlngs = L.polygon(cluster.getConvexHull()).getLatLngs()[0];
@@ -50,35 +74,50 @@ export function createCustomCluster(cluster) {
     for (var i = 0; i < latlngs.length; i++) {
         screenCoordinates.push(map.latLngToContainerPoint(latlngs[i]));
     }
-    //console.log(screenCoordinates)
 
-    // Implementation of the shoelace theorem to calculate the screen area of the poly
-    var npoints = screenCoordinates.length;
-    var total = 0;
+    var npoints = latlngs.length;
+    let maxScreenDist = smallestPtSize/2;
+    let maxMapDist = 0;
     for (let i = 0; i < npoints; i++) {
-        //console.log(screenCoordinates[i]);
-        total += screenCoordinates[i].x * screenCoordinates[(i + 1) % npoints].y
-            - screenCoordinates[i].y * screenCoordinates[(i + 1) % npoints].x;
-    }
-    var area = Math.abs(total * .5);
-    var ptSize = area < smallestPointSize ** 2 ? smallestPointSize : Math.sqrt(area);
-    //console.log("area = " + area + "ptsize: " + ptSize);
+        let mapDist = clusterMapCenter.distanceTo(latlngs[i]);
+        if (mapDist > maxMapDist) {
+            maxMapDist = mapDist;
+        }
 
-
-    if (pointMarker == true) {
-        let multiIcon = './icons/diamond.svg'
-        return new L.DivIcon({
-            html: '<img src = "' + multiIcon + '" style="width: ' + smallestPointSize + 'px; height: ' + smallestPointSize + 'px;">',
-            className: 'leaflet-marker-icon leaflet-zoom-animated leaflet-interactive black-to-green',
-            iconSize: smallestPointSize
-        });
+        let screenDist = ((clusterScreenCenter.x - screenCoordinates[i].x) ** 2
+            + (clusterScreenCenter.y - screenCoordinates[i].y) ** 2) ** .5;
+        if (screenDist > maxScreenDist) {
+            maxScreenDist = screenDist;
+        }
+        
     }
-    else {
-        return new L.DivIcon({
-            html: '<div><span>' + childCount + ' <span aria-label="markers"></span>' + '</span></div>',
-            className: 'marker-cluster marker-cluster-small',
-            iconSize: new L.Point(ptSize, ptSize)
-        });
+    if (screenMeasurements) {
+        return maxScreenDist;
     }
+    return maxMapDist;
     
+}      
+
+function checkIfClusterIsOneLocation(cluster) {
+    let isOneLocation = true;
+
+    var childCount = cluster.getChildCount();
+    var coords = cluster.getAllChildMarkers().map(marker => marker["Organization"].Coords);
+    for (var i = 0; i < childCount; i++) {
+        if (coords[i] != coords[0]) {
+            isOneLocation = false;
+            break;
+        }
+    }
+
+    // One additional check:
+    // Check if the organizations in the cluster are very near to each other (< 5 m from cluster center)
+    // In this case they are likely different rooms in the same building
+    if (isOneLocation == false) {
+        if (getMaxDistanceToCenter(cluster, 0, false) < 5) {
+            isOneLocation = true;
+        }
+    }
+
+    return isOneLocation;
 }
