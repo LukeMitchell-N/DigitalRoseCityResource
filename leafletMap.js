@@ -367,9 +367,7 @@ async function addOrgsToResultsPane(searchResultOrgs) {
     var resultsParent = document.getElementById("search-results");
     resultsParent.replaceChildren()
     searchResultOrgs.forEach(org => {
-        var elem = document.createElement("div")
-        elem.classList.add("search-result");
-        elem.innerHTML = `<a href="#">` + org["Org Name"] + `</a>`
+        let elem = createSearchResultHTML(org);
         elem.addEventListener("click", e => {                               // When search result org link clicked
             loadSidebarOrgDetail(org);                                          // Load it into the details pane
             if (org.Coords && org.Coords.match('[0-9].*')) {                    // If it has coordinates
@@ -383,6 +381,19 @@ async function addOrgsToResultsPane(searchResultOrgs) {
     operateSidebar(true);
 }
 
+function createSearchResultHTML(org) {
+    let elem = document.createElement("btn")
+    elem.classList.add("search-result", "flex-row", "d-flex", "w-100");
+    elem.innerHTML =    `<a class="col col-9 fs-6">` +       
+                            org["Org Name"] +
+                        `</a>
+                        <div class="col col-3 fs-7">`+
+                            org["Section"] +
+                        `</div>  `;
+
+    return elem;
+}
+
 function loadSidebarOrgDetail(org) {
     // Grab relevant information from the target clicked marker
     // Use the org info to populate the correct fields in the organization detail pane
@@ -391,7 +402,7 @@ function loadSidebarOrgDetail(org) {
     document.getElementById("organization-address").innerHTML = org["Address"]
     document.getElementById("organization-section").innerHTML = org["Section"]
     document.getElementById("organization-description").innerHTML = org["Description & Hours"]
-    document.getElementById("organization-phone").innerHTML = org["Coords"]
+    document.getElementById("organization-phone").innerHTML = org["Phone Number"]
 
     operateSidebar(true);
 }

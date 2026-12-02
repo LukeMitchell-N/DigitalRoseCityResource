@@ -109,6 +109,7 @@ html, body {
     z-index: 1000;
     background: transparent;
     pointer-events: none;
+    transition: none;
 }
     #sidebar.mobile #sidebar-upper-box {
         position: absolute;
@@ -351,10 +352,15 @@ text-align: center;
 .search-result a {
     text-decoration: none;
     color: white;
+    font-size: .875rem !important;
 }
 
     .search-result:hover a {
         color: #b04e20
-    } 
+    }
+
+    .search-result div {
+        font-size: .6rem !important;
+    }
 
 
